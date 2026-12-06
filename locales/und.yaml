@@ -1,6 +1,6 @@
 languages:
-    - und
+- und
 messages:
-    - key: cache miss
-      message:
-        msg: cache miss
+- key: cache miss
+  message:
+    msg: cache miss

@@ -1,8 +1,8 @@
 languages:
-    - cmn-Hans
-    - zh-Hans
-    - zh-CN
+- cmn-Hans
+- zh-Hans
+- zh-CN
 messages:
-    - key: cache miss
-      message:
-        msg: 未找到缓存项
+- key: cache miss
+  message:
+    msg: 未找到缓存项
