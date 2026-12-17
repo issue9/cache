@@ -46,8 +46,9 @@ func (d *memoryDriver) findItem(key string) (*item, bool) {
 
 	ii := i.(*item)
 	if ii.dur > 0 && ii.expire.Before(time.Now()) {
-		d.items.Delete(key)
-		return nil, false
+		if d.items.CompareAndDelete(key, i) { // 如果返回 false，说明已经被其它进程修改。
+			return nil, false
+		}
 	}
 
 	return ii, true
@@ -126,11 +127,15 @@ func (d *memoryDriver) Close() error { return d.Clean() }
 func (d *memoryDriver) Ping() error { return nil }
 
 func (d *memoryDriver) Touch(key string, ttl time.Duration) error {
-	if i, found := d.findItem(key); found {
-		i.dur = ttl
-		i.expire = time.Now().Add(ttl)
-		d.items.Store(key, i)
+	if ii, found := d.findItem(key); found {
+		// 如果未交换，说明刚在其它地方被修改，也会被更新 ttl。不影响是终结果。
+		d.items.CompareAndSwap(key, ii, &item{
+			val:    ii.val,
+			dur:    ttl,
+			expire: time.Now().Add(ttl),
+		})
 	}
+
 	return nil
 }
 

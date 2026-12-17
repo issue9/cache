@@ -50,8 +50,12 @@ func Counter(a *assert.Assertion, d cache.Driver) {
 
 	n2, set2, found, err := d.Counter("v3", time.Second)
 	a.NotError(err).Equal(n2, 5).True(found)
-	v2, err = set2(-5)
-	a.NotError(err).Equal(v2, 0)
+	v2, err = set2(-4)
+	a.NotError(err).Equal(v2, 1)
+
+	// 通过 Get 也能正常访问
+	var count int
+	a.NotError(d.Get("v3", &count)).Equal(count, 1)
 }
 
 // Basic 测试基本功能

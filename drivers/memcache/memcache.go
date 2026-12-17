@@ -98,7 +98,7 @@ func (d *memcacheDriver) Pop(key string, old any) error {
 
 func (d *memcacheDriver) Exists(key string) bool {
 	_, err := d.client.Get(key)
-	return err == nil || !errors.Is(err, memcache.ErrCacheMiss)
+	return err == nil // || !errors.Is(err, memcache.ErrCacheMiss) 其它错误无法知道是否存在，所以不判断此项了
 }
 
 func (d *memcacheDriver) Clean() error { return d.client.DeleteAll() }
