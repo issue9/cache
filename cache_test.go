@@ -5,6 +5,7 @@
 package cache_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -13,6 +14,47 @@ import (
 	"github.com/issue9/cache"
 	"github.com/issue9/cache/drivers/memory"
 )
+
+func TestWithContext(t *testing.T) {
+	a := assert.New(t, false)
+	d := memory.New()
+	defer d.Close()
+
+	a.Panic(func() { cache.WithContext(nil, d) })
+	expired, cancel := context.WithDeadline(t.Context(), time.Unix(0, 0))
+	defer cancel()
+	c := cache.WithContext(expired, d)
+	a.ErrorIs(c.Set("key", 1, cache.Forever), context.DeadlineExceeded).
+		False(d.Exists("key"))
+
+	active := cache.Prefix(cache.WithContext(t.Context(), c), "prefix:")
+	a.NotError(active.Set("key", 1, cache.Forever)).True(d.Exists("prefix:key"))
+	var v int
+	a.NotError(active.Touch("key", time.Minute)).
+		NotError(active.Swap("key", &v, 2, cache.Forever)).Equal(v, 1).
+		NotError(active.Pop("key", &v)).Equal(v, 2)
+	a.False(active.Exists("key"))
+
+	a.NotError(active.Set("key", "not a number", cache.Forever))
+	_, set, _, err := active.Counter("key", cache.Forever)
+	a.Error(err).Nil(set)
+}
+
+func TestGetOrInit_Canceled(t *testing.T) {
+	a := assert.New(t, false)
+	d := memory.New()
+	defer d.Close()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	var v int
+	err := cache.GetOrInit(cache.WithContext(ctx, d), "key", &v, cache.Forever, func(v *int) error {
+		*v = 42
+		cancel()
+		return nil
+	})
+	a.ErrorIs(err, context.Canceled).False(d.Exists("key"))
+}
 
 func TestGetOrInit(t *testing.T) {
 	a := assert.New(t, false)

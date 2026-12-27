@@ -34,6 +34,7 @@ func TestMemory(t *testing.T) {
 	cachetest.Basic(a, c)
 	cachetest.Object(a, c)
 	cachetest.Counter(a, c)
+	cachetest.Context(a, c)
 
 	a.NotError(c.Close())
 }

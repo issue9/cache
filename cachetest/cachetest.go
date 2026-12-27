@@ -6,12 +6,47 @@
 package cachetest
 
 import (
+	"context"
 	"time"
 
 	"github.com/issue9/assert/v6"
 
 	"github.com/issue9/cache"
 )
+
+// Context 测试取消操作不影响原缓存和其它请求。
+func Context(a *assert.Assertion, d cache.Driver) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	c := cache.WithContext(ctx, cache.Prefix(d, "ctx:"))
+	a.NotError(c.Set("key", 5, cache.Forever))
+	n, add, found, err := c.Counter("key", cache.Forever)
+	a.NotError(err).True(found).Equal(n, 5)
+	n, err = add(1)
+	a.NotError(err).Equal(n, 6)
+	cancel()
+
+	var v int
+	a.ErrorIs(c.Get("key", &v), context.Canceled).Zero(v).
+		ErrorIs(c.Set("key", 8, cache.Forever), context.Canceled).
+		ErrorIs(c.Swap("key", &v, 7, cache.Forever), context.Canceled).
+		ErrorIs(c.Pop("key", &v), context.Canceled).
+		ErrorIs(c.Touch("key", time.Second), context.Canceled).
+		ErrorIs(c.Delete("key"), context.Canceled).
+		False(c.Exists("key"))
+
+	_, _, _, err = c.Counter("new", cache.Forever)
+	a.ErrorIs(err, context.Canceled).False(d.Exists("ctx:new"))
+	for _, delta := range []int{0, 1, -1} {
+		_, err = add(delta)
+		a.ErrorIs(err, context.Canceled)
+	}
+
+	a.NotError(d.Get("ctx:key", &v)).Equal(v, 6)
+	fresh := cache.WithContext(context.Background(), c)
+	a.NotError(fresh.Delete("key")).False(d.Exists("ctx:key"))
+}
 
 // Counter 测试计数器
 func Counter(a *assert.Assertion, d cache.Driver) {
